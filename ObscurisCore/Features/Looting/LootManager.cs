@@ -2,8 +2,9 @@
 
 using InventorySystem.Items;
 using InventorySystem.Items.Firearms.Ammo;
-using InventorySystem.Items.ThrowableProjectiles;
 using InventorySystem.Items.Usables.Scp330;
+using InventorySystem.Items.ThrowableProjectiles;
+
 using LabExtended.API;
 
 using LabExtended.Core;
@@ -12,7 +13,8 @@ using LabExtended.Extensions;
 
 using ObscurisCore.Extensions;
 using ObscurisCore.Features.Looting.Configs;
-using UnityEngine.Pool;
+
+using InventorySystem.Items.Pickups;
 
 namespace ObscurisCore.Features.Looting;
 
@@ -36,16 +38,39 @@ public static class LootManager
     public static ReadOnlyDictionary<string, LootFunction> Functions { get; private set; }
 
     /// <summary>
-    /// Executes the loot entry associated with the specified entry identifier for a given player.
-    /// Processes and spawns items, ammo, or executes custom functions as defined in the loot table.
+    /// Executes the table associated with the specified prefix for the target player.
     /// </summary>
-    /// <param name="target">The player on whom the loot entry actions will be executed. Cannot be null.</param>
-    /// <param name="entry">The unique identifier of the loot entry to execute. Cannot be null or empty.</param>
-    /// <returns>
-    /// True if the loot entry was successfully processed, or false if the entry identifier is invalid
-    /// or no associated loot table is found.
-    /// </returns>
-    public static bool ExecuteEntry(ExPlayer target, string entry)
+    /// <param name="target">The player for whom to execute the table.</param>
+    /// <param name="prefix">The prefix used to find the table to execute.</param>
+    /// <param name="items">The optional items to pass to the table execution.</param>
+    /// <param name="pickups">The optional item pickups to pass to the table execution.</param>
+    /// <param name="projectiles">The optional thrown projectiles to pass to the table execution.</param>
+    /// <returns>true if the table execution succeeds; otherwise, false if the prefix is empty, no table is found, or execution
+    /// fails.</returns>
+    public static bool ExecutePrefixedEntry(ExPlayer target, string prefix, List<ItemBase>? items = null, List<ItemPickupBase>? pickups = null, List<ThrownProjectile>? projectiles = null)
+    {
+        if (string.IsNullOrEmpty(prefix))
+            return false;
+
+        var table = GetPrefixedTable(prefix);
+
+        if (!table.HasValue)
+            return false;
+
+        return ExecuteTable(target, table.Value, items, pickups, projectiles);
+    }
+
+    /// <summary>
+    /// Executes the loot table associated with the specified entry for the target player.
+    /// </summary>
+    /// <param name="target">The player for whom the entry is executed.</param>
+    /// <param name="entry">The name or identifier of the entry to execute.</param>
+    /// <param name="items">The item collection passed to the executed loot table.</param>
+    /// <param name="pickups">The item pickup collection passed to the executed loot table.</param>
+    /// <param name="projectiles">The thrown projectile collection passed to the executed loot table.</param>
+    /// <returns><see langword="true"/> if the entry exists and the loot table executes successfully; otherwise, <see
+    /// langword="false"/>.</returns>
+    public static bool ExecuteEntry(ExPlayer target, string entry, List<ItemBase>? items = null, List<ItemPickupBase>? pickups = null, List<ThrownProjectile>? projectiles = null)
     {
         if (string.IsNullOrEmpty(entry))
             return false;
@@ -55,7 +80,31 @@ public static class LootManager
         if (!table.HasValue)
             return false;
 
-        foreach (var item in table.Value.Items)
+        return ExecuteTable(target, table.Value, items, pickups, projectiles);
+    }
+
+    /// <summary>
+    /// Executes the configured loot table for a player.
+    /// </summary>
+    /// <remarks>Loot entries that fail during execution stop further processing and return <see
+    /// langword="false"/>.</remarks>
+    /// <param name="target">The player for whom the loot table is executed.</param>
+    /// <param name="table">The loot table to execute.</param>
+    /// <param name="items">The list that receives generated inventory items.</param>
+    /// <param name="pickups">The list that receives spawned item pickups.</param>
+    /// <param name="projectiles">The list that receives spawned projectiles.</param>
+    /// <returns><see langword="true"/> when every loot entry executes successfully; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="target"/> or <paramref name="table"/> is null, or when the loot table items are
+    /// null.</exception>
+    public static bool ExecuteTable(ExPlayer target, LootTable table, List<ItemBase>? items = null, List<ItemPickupBase>? pickups = null, List<ThrownProjectile>? projectiles = null)
+    {
+        if (target?.ReferenceHub == null)
+            throw new ArgumentNullException(nameof(target), "Player cannot be null.");
+
+        if (table.Items == null)
+            throw new ArgumentNullException(nameof(table.Items), "Table items cannot be null.");
+
+        foreach (var item in table.Items)
         {
             try
             {
@@ -68,6 +117,8 @@ public static class LootManager
                         if (pickup != null)
                         {
                             pickup.NetworkSavedAmmo = (ushort)item.Amount;
+
+                            pickups?.Add(pickup);
                         }
                     }
                     else
@@ -83,16 +134,31 @@ public static class LootManager
                         {
                             if (item.FuseTime > 0f && item.Type.TryGetItemPrefab(out var prefab) && prefab is ThrowableItem)
                             {
-                                ExMap.SpawnProjectile(item.Type, target.Position, item.Scale, (item.UsePlayerVelocity ? target.Velocity : item.Velocity), target.Rotation, item.ThrowForce, item.FuseTime);
+                                var projectile = ExMap.SpawnProjectile(item.Type, target.Position, item.Scale, (item.UsePlayerVelocity ? target.Velocity : item.Velocity), target.Rotation, item.ThrowForce, item.FuseTime);
+
+                                if (projectile != null)
+                                {
+                                    projectiles?.Add(projectile);
+                                }
                             }
                             else
                             {
-                                ExMap.SpawnItem(item.Type, target.Position, item.Scale, target.Rotation);
+                                var pickup = ExMap.SpawnItem<ItemPickupBase>(item.Type, target.Position, item.Scale, target.Rotation);
+
+                                if (pickup != null)
+                                {
+                                    pickups?.Add(pickup);
+                                }
                             }
                         }
                         else
                         {
-                            target.Inventory.AddItem(item.Type, ItemAddReason.AdminCommand);
+                            var addedItem = target.Inventory.AddItem(item.Type, ItemAddReason.AdminCommand);
+
+                            if (addedItem != null)
+                            {
+                                items?.Add(addedItem);
+                            }
                         }
                     }
                 }
@@ -109,17 +175,32 @@ public static class LootManager
                     {
                         if (item.SpawnOnGround || target.Inventory.ItemCount >= 8)
                         {
-                            item.CustomItem.SpawnItem(target.Position, target.Rotation);
+                            var pickup = item.CustomItem.SpawnItem(target.Position, target.Rotation);
+
+                            if (pickup != null)
+                            {
+                                pickups?.Add(pickup);
+                            }
                         }
                         else
                         {
-                            item.CustomItem.AddItem(target);
+                            var addedItem = item.CustomItem.AddItem(target);
+
+                            if (addedItem != null)
+                            {
+                                items?.Add(addedItem);
+                            }
                         }
                     }
                 }
                 else if (item.IsAction && item.Function != null)
                 {
                     item.Function(target, item.Args ?? Array.Empty<string>());
+                }
+
+                foreach (var kvp in item.Scripts)
+                {
+                    ObscurisPlugin.Engine.Execute(kvp.Key, kvp.Value, new(target), null, null);
                 }
             }
             catch (Exception ex)
@@ -130,6 +211,39 @@ public static class LootManager
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Gets a loot table matching the specified prefix.
+    /// </summary>
+    /// <remarks>Loot table keys are matched using ordinal, case-insensitive prefix comparison.</remarks>
+    /// <param name="prefix">The prefix used to find matching loot tables.</param>
+    /// <returns>The matching loot table selected by weight, or <see langword="null"/> when no match is found.</returns>
+    public static LootTable? GetPrefixedTable(string prefix)
+    {
+        if (string.IsNullOrEmpty(prefix))
+            return null;
+
+        var entries = Tables
+            .Where(kvp => kvp.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(kvp => kvp.Value)
+            .ToList();
+
+        if (entries.Count < 1)
+        {
+            ApiLog.Error("LootManager", $"Could not find loot tables for prefix &1{prefix}&r");
+            return null;
+        }
+
+        var table = entries.GetRandomWeighted(t => t.Weight);
+        
+        if (table.Items?.Count < 1)
+        {
+            ApiLog.Error("LootManager", $"Selected table for prefix &1{prefix}&r does not contain any items!");
+            return null;
+        }
+
+        return table;
     }
     
     /// <summary>

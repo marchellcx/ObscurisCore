@@ -1,0 +1,23 @@
+# Iterates the online player list and uses a returned ExPlayer object.
+script player_list
+
+function announceOnlinePlayers()
+  let playerIndex = 0
+  let playerCount = players.count
+
+  while playerIndex < playerCount
+	call players.get(playerIndex) -> context.targetPlayer
+	call player.getNickname(context.targetPlayer) -> context.targetName
+	call player.sendMessage(context.targetPlayer, "Online player: " + context.targetName)
+	let playerIndex = playerIndex + 1
+  end
+
+  return playerCount
+end
+
+function saveCurrentPlayerData()
+  call playerData.increment(player, "scriptRuns", 1) -> context.runCount
+  call playerData.set(player, "lastNickname", player.nickname)
+  set context.isAlive = player.isAlive
+  return context.runCount
+end

@@ -6,13 +6,15 @@ using LabApi.Loader;
 using LabApi.Loader.Features.Plugins;
 
 using LabExtended.Core;
-using LabExtended.Attributes;
 using LabExtended.Utilities;
+using LabExtended.Attributes;
+
 using NiveraAPI.Extensions;
 
 using NiveraAPI.IO.Storage;
 using NiveraAPI.IO.Serialization;
 
+using ObscurisCore.Scripting;
 using ObscurisCore.Utilities.Storage;
 
 namespace ObscurisCore;
@@ -25,6 +27,11 @@ public class ObscurisPlugin : Plugin
 {
     private static Dictionary<Type, StorageSerializer> serializers = new();
     private static Dictionary<FieldInfo, StorageAttribute> storages = new();
+
+    /// <summary>
+    /// Gets the script engine instance used for executing scripts.
+    /// </summary>
+    public static ScriptEngine Engine = new();
     
     /// <summary>
     /// Gets an instance of this plugin.
@@ -87,6 +94,9 @@ public class ObscurisPlugin : Plugin
             SharedStorage.Initialize();
             
             AssignStorages();
+
+            Engine.RegisterStandardFunctions();
+            Engine.LoadDirectory(FileUtils.CreatePath(RootDirectory, "scripts"));
             
             InitLoaders();
         }

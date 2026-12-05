@@ -18,7 +18,7 @@ using MapGeneration;
 using MEC;
 
 using ObscurisCore.Features.Elements.Alerts;
-using ObscurisCore.Utilities;
+using ObscurisCore.Utilities.Anims;
 using PlayerRoles;
 using PlayerRoles.FirstPersonControl;
 using PlayerRoles.FirstPersonControl.Thirdperson;

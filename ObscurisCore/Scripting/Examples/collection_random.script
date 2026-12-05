@@ -1,0 +1,42 @@
+# Build lists, select by weight, and iterate the live player collection.
+script collection_random
+
+function pickReward()
+  call random.integer(1, 100) -> context.roll
+  call random.number(0, 1) -> context.fraction
+  call list.create() -> context.rewards
+  call list.create() -> context.weights
+
+  call list.add(context.rewards, "coins")
+  call list.add(context.weights, 70)
+  call list.add(context.rewards, "medical")
+  call list.add(context.weights, 25)
+  call list.add(context.rewards, "rare_item")
+  call list.add(context.weights, 5)
+
+  call random.weighted(context.rewards, context.weights) -> context.reward
+  call random.pick(context.rewards) -> context.randomReward
+  return context.reward
+end
+
+function dictionaryExample()
+  call dict.create() -> context.rewardsByName
+  call dict.set(context.rewardsByName, "common", "coins")
+  call dict.set(context.rewardsByName, "rare", "medical")
+  let rewards = context.rewardsByName
+  let rewardNames = rewards.keys
+
+  for rewardName in rewardNames
+    call dict.get(rewards, rewardName) -> context.lastReward
+  end
+
+  return rewards.count
+end
+
+function announcePlayers()
+  for target in players
+	call player.sendMessage(target, "Hello, " + target.nickname)
+  end
+
+  return players.count
+end

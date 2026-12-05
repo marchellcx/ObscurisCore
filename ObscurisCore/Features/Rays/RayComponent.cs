@@ -1,13 +1,8 @@
 ﻿using LabExtended.API;
 using LabExtended.Core;
 
-using LabExtended.Events.Player;
-
-using Mirror;
 using ObscurisCore.Features.Rays.Enums;
 using ObscurisCore.Features.Rays.Objects;
-
-using PlayerStatsSystem;
 
 using UnityEngine;
 
@@ -20,6 +15,11 @@ namespace ObscurisCore.Features.Rays;
 public class RayComponent : MonoBehaviour
 {
     private List<LookingPlayer> framePlayers = new();
+
+    /// <summary>
+    /// Gets or sets the identifier.
+    /// </summary>
+    public int Id = 0;
 
     /// <summary>
     /// Gets the collection of ray-traceable objects contained in the scene.

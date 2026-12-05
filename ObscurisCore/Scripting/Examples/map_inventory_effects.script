@@ -1,0 +1,38 @@
+# Snapshot map pickup serials, look them up, and remove them.
+script map_inventory_effects
+
+function clearMapPickups()
+  call map.pickups() -> context.pickupSerials
+
+  for serial in context.pickupSerials
+	call map.pickup.get(serial) -> context.pickup
+	call map.pickup.delete(context.pickup)
+  end
+
+  return list.count(context.pickupSerials)
+end
+
+function spawnAndDeletePickup()
+  call map.pickup.spawn("Coin", 0, 1, 0) -> context.pickupSerial
+  call map.pickup.get(context.pickupSerial) -> context.pickup
+  call map.pickup.delete(context.pickup)
+  return context.pickupSerial
+end
+
+function managePlayer(player)
+  call player.inventory.add(player, "Coin") -> context.itemSerial
+  call player.inventory.remove(player, context.itemSerial)
+  call player.inventory.removeAll(player, "Coin") -> context.removedCoins
+
+  call player.effect.set(player, "MovementBoost", 2, 10)
+  call player.effect.disable(player, "MovementBoost")
+  call player.inventory.clear(player)
+
+  return context.removedCoins
+end
+
+function spawnProjectile()
+  call map.projectile.spawn("GrenadeHE", 0, 1, 0, 0, 0, 2, 10, 3) -> context.projectile
+  call map.projectile.delete(context.projectile)
+  return true
+end

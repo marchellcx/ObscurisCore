@@ -1,0 +1,11 @@
+# Entry point for a player-specific script run.
+script player_join
+
+function onJoin()
+  call playerData.increment(player, "joinCount", 1) -> context.joinCount
+  set context.playerName = player.nickname
+  call player.sendMessage(player, "Welcome, " + context.playerName)
+  call audit.recordVisit("join", context.playerName) -> context.auditCount
+  call rewards.check(player) -> context.rewarded
+  return context.rewarded
+end

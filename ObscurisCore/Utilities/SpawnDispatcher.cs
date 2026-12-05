@@ -168,7 +168,7 @@ public class SpawnDispatcher
 
                 if (colliders.Any(c => c.gameObject.TryFindComponent<BasicDoorButton>(out _) || c.gameObject.TryFindComponent<DoorVariant>(out _)))
                 {
-                    ApiLog.Debug("SpawnDispatcher", $"Spawn point at {pos.ToPreciseString()} is invalid due to nearby door.");
+                    ApiLog.Debug("SpawnDispatcher", $"Spawn point at &3{pos.ToPreciseString()}&r is invalid due to nearby door.");
                     return false;
                 }
 

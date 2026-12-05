@@ -1,9 +1,17 @@
 ﻿using InventorySystem.Items.Usables.Scp330;
+
 using LabExtended.API.Custom.Items;
+
 using LabExtended.Core;
 using LabExtended.Extensions;
+
 using ObscurisCore.Extensions;
+
+using ObscurisCore.Scripting;
+using ObscurisCore.Scripting.Internal;
+
 using UnityEngine;
+
 using StringExtensions = ObscurisCore.Extensions.StringExtensions;
 
 namespace ObscurisCore.Features.Looting.Configs;
@@ -97,12 +105,39 @@ public struct LootItem
     /// The arguments of the item.
     /// </summary>
     public readonly string[]? Args;
+
+    /// <summary>
+    /// Gets the scripts to be executed.
+    /// </summary>
+    public readonly List<KeyValuePair<ScriptInfo, ScriptFunction>> Scripts = new();
     
     /// <summary>
     /// Creates a new instance of the LootItem struct.
     /// </summary>
-    public LootItem(bool isAmmo, bool isItem, bool isCandy, bool isAction, bool isCustomItem, bool spawnOnGround, bool usePlayerVelocity, float fuseTime, float throwForce,
-        Vector3 scale, Vector3 velocity, int amount, ItemType type, CandyKindID candyType, LootFunction? func, CustomItem? customItem, string[]? args)
+    public LootItem(
+        bool isAmmo,
+        bool isItem, 
+        bool isCandy, 
+        bool isAction,
+        bool isCustomItem,
+        bool spawnOnGround, 
+        bool usePlayerVelocity,
+
+        float fuseTime,
+        float throwForce,
+
+        Vector3 scale,
+        Vector3 velocity, 
+        
+        int amount,
+        
+        ItemType type,
+        CandyKindID candyType,
+        
+        LootFunction? func, 
+        CustomItem? customItem, 
+        
+        string[]? args)
     {
         IsAmmo = isAmmo;
         IsItem = isItem;
@@ -271,6 +306,26 @@ public struct LootItem
                     action,
                     null,
                     args));
+            }
+            else if (splits.Length == 2)
+            {
+                if (!ObscurisPlugin.Engine.Scripts.TryGetValue(splits[0], out var script))
+                {
+                    ApiLog.Warn("LootManager", $"Unknown script: &3{splits[0]}&r");
+                    continue;
+                }
+
+                if (!script.Functions.TryGetValue(splits[1], out var function))
+                {
+                    ApiLog.Warn("LootManager", $"Unknown function &3{splits[1]}&r in script &3{script.Name}&r!");
+                    continue;
+                }
+
+                var item = new LootItem();
+
+                item.Scripts.Add(new(script, function));
+
+                items.Add(item);
             }
             else
             {

@@ -10,12 +10,10 @@ using LabExtended.Utilities;
 using MEC;
 
 using NiveraAPI.IO.Configs;
-
 using ObscurisCore.Extensions;
-
 using PRTS.Client.Profiles;
 
-namespace ObscurisCore.Features.Events.Halloween.Lanterns;
+namespace ObscurisCore.Features.Events.Halloween;
 
 /// <summary>
 /// Provides functionality for managing and retrieving data related to the Lantern Event,
@@ -80,22 +78,13 @@ public static class LanternEvent
                 return;
 
             if (!AvailableUsers.Contains(args.Player.UserId))
-            {
-                ApiLog.Debug("LanternEvent", $"User {args.Player.UserId} is not eligible to receive The Ripper perk.");
                 return;
-            }
 
             if (RipperChance <= 0f && (RipperChance < 100f && !WeightUtils.GetBool(RipperChance)))
-            {
-                ApiLog.Debug("LanternEvent", $"User {args.Player.UserId} did not receive The Ripper perk due to chance.");
                 return;
-            }
 
             if (!BlockedUsers.Add(args.Player.UserId))
-            {
-                ApiLog.Debug("LanternEvent", $"User {args.Player.UserId} has already received The Ripper perk, blocking them from receiving it again.");
                 return;
-            }
 
             if (!CustomItem.TryGet(RipperId, out var ripperCustomItem))
             {
@@ -107,19 +96,13 @@ public static class LanternEvent
 
             ProfileModule.Singleton?.CallCmdSetCustomData(player.UserId, RipperKey, "false");
             ProfileModule.Singleton?.CallCmdSetCustomData(player.UserId, RipperBlockKey, "true");
-
-            ApiLog.Debug("LanternEvent", $"User {args.Player.UserId} has received The Ripper perk.");
         });
     }
 
     private static IEnumerator<float> DownloadData()
     {
-        ApiLog.Info("LanternEvent", "Downloading lantern event data - waiting for PRTS");
-
         while (ProfileModule.Singleton == null)
             yield return Timing.WaitForOneFrame;
-
-        ApiLog.Info("LanternEvent", "Downloading lantern event data - sending request");
 
         ProfileModule.Singleton.CallCmdGetAllData(result =>
         {
@@ -130,8 +113,6 @@ public static class LanternEvent
 
                 if (result != null)
                 {
-                    ApiLog.Debug("LantarnEvent", $"Successfully downloaded lantern event data ({result.Count})!");
-
                     foreach (var kvp in result)
                     {
                         if (kvp.CustomData == null)
@@ -142,26 +123,18 @@ public static class LanternEvent
 
                         if (kvp.CustomData.ContainsKey(RipperBlockKey))
                         {
-                            ApiLog.Debug("LanternEvent", $"User {kvp.Nickname} {kvp.UserId} has already used The Ripper perk, blocking them from receiving it again.");
-
                             BlockedUsers.Add(kvp.UserId);
                             continue;
                         }
 
                         if (!kvp.CustomData.ContainsKey(RipperKey))
                         {
-                            ApiLog.Debug("LanternEvent", $"User {kvp.Nickname} {kvp.UserId} does not have The Ripper perk, blocking them from receiving it.");
-
                             BlockedUsers.Add(kvp.UserId);
                             continue;
                         }
 
                         AvailableUsers.Add(kvp.UserId);
-
-                        ApiLog.Debug("LanternEvent", $"User {kvp.Nickname} {kvp.UserId} is eligible to receive The Ripper perk.");
                     }
-
-                    ApiLog.Info("LanternEvent", $"Finished processing lantern event data. Blocked users: &3{BlockedUsers.Count}&r, Available users: &3{AvailableUsers.Count}&r");
                 }
                 else
                 {

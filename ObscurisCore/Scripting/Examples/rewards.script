@@ -1,0 +1,10 @@
+# Player-specific reward eligibility stays in the plugin's player data store.
+script rewards
+
+function check(player)
+  call plugin.shouldGrantJoinReward(player) -> context.rewardGranted
+  if context.rewardGranted
+	call plugin.grantCoins(player, 10)
+  end
+  return context.rewardGranted
+end

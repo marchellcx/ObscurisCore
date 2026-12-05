@@ -1,0 +1,11 @@
+# This script shows shared script properties and run-scoped outputs.
+script audit
+property eventCount = 0
+
+function recordVisit(eventName, playerName)
+  set self.eventCount = self.eventCount + 1
+  set context.lastEvent = eventName
+  set context.lastPlayer = playerName
+  call plugin.auditWrite(eventName, playerName, self.eventCount)
+  return self.eventCount
+end

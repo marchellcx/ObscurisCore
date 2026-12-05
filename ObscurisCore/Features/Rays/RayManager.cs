@@ -4,15 +4,14 @@ using Interactables.Interobjects.DoorUtils;
 using InventorySystem.Items.Pickups;
 
 using LabExtended.API;
-using LabExtended.Extensions;
 
 using LabExtended.Events;
 using LabExtended.Events.Player;
 
+using LabExtended.Extensions;
 using LabExtended.Utilities.Update;
 
 using MEC;
-
 using NiveraAPI.IO.Configs;
 using NiveraAPI.Pooling;
 
@@ -29,6 +28,7 @@ namespace ObscurisCore.Features.Rays;
 /// </summary>
 public static class RayManager
 {
+    private static int idClock;
     private static int layerMask;
     private static int remainingFrames;
     
@@ -412,6 +412,8 @@ public static class RayManager
         }
 
         rayComponent = gameObject.AddComponent<RayComponent>();
+        rayComponent.Id = idClock++;
+
         rayComponent.AddObject(rayObject);
     }
 
@@ -439,6 +441,101 @@ public static class RayManager
             UnityEngine.Object.Destroy(rayComponent);
 
         return true;
+    }
+
+    /// <summary>
+    /// Attempts to retrieve a ray object by its identifier.
+    /// </summary>
+    /// <typeparam name="T">The type of ray object to retrieve.</typeparam>
+    /// <param name="id">The identifier of the ray object.</param>
+    /// <param name="obj">When this method returns, contains the matching ray object if found; otherwise, the default value.</param>
+    /// <returns><see langword="true"/> if a ray object with the specified identifier is found; otherwise, <see
+    /// langword="false"/>.</returns>
+    public static bool TryGetById<T>(int id, out T obj) where T : RayObject
+    {
+        var components = UnityEngine.Object.FindObjectsByType<RayComponent>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+
+        obj = null!;
+
+        foreach (var component in components)
+        {
+            if (component != null && component.Id == id)
+            {
+                return component.TryGetObject(out obj);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gets an object of the specified type by the instance ID of its associated RayComponent.
+    /// </summary>
+    /// <typeparam name="T">The type of RayObject to retrieve.</typeparam>
+    /// <param name="instanceId">The instance ID of the RayComponent.</param>
+    /// <param name="obj">When this method returns, contains the matching object if found; otherwise, the default value.</param>
+    /// <returns><see langword="true"/> if a matching object was found; otherwise, <see langword="false"/>.</returns>
+    public static bool TryGetByInstanceId<T>(int instanceId, out T obj) where T : RayObject
+    {
+        var components = UnityEngine.Object.FindObjectsByType<RayComponent>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+
+        obj = null!;
+
+        foreach (var component in components)
+        {
+            if (component != null && component.GetInstanceID() == instanceId)
+            {
+                return component.TryGetObject(out obj);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gets all objects of the specified type.
+    /// </summary>
+    /// <remarks>Inactive objects are excluded.</remarks>
+    /// <typeparam name="T">The type of RayObject to retrieve.</typeparam>
+    /// <returns>A list containing the matching objects.</returns>
+    public static List<T> GetAllObjects<T>() where T : RayObject
+    {
+        var list = new List<T>();
+        var components = UnityEngine.Object.FindObjectsByType<RayComponent>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+
+        foreach (var component in components)
+        {
+            if (component != null && component.TryGetObject<T>(out var obj))
+            {
+                list.AddUnique(obj);
+            }
+        }
+
+        return list;
+    }
+
+    /// <summary>
+    /// Removes all objects of the specified type.
+    /// </summary>
+    /// <typeparam name="T">The type of ray object to remove.</typeparam>
+    /// <returns>The number of objects removed.</returns>
+    public static int RemoveAllObjects<T>() where T : RayObject
+    {
+        var count = 0;
+        var components = UnityEngine.Object.FindObjectsByType<RayComponent>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+
+        foreach (var component in components)
+        {
+            if (component != null && component.TryGetObject<T>(out var obj))
+            {
+                if (component.RemoveObject(obj))
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
     }
 
     private static void OnShooting(PlayerShootingFirearmEventArgs args)
